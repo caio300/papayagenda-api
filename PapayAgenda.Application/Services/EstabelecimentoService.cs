@@ -48,6 +48,7 @@ namespace PapayAgenda.Application.Services
                 Slug = estabelecimento.Slug,
                 TelefoneWhatsApp = estabelecimento.TelefoneWhatsApp,
                 EmailGestor = estabelecimento.EmailGestor,
+                FotoPerfilUrl = estabelecimento.FotoPerfilUrl,
                 Ativo = estabelecimento.Ativo,
                 CriadoEm = estabelecimento.CriadoEm
             };
@@ -63,6 +64,8 @@ namespace PapayAgenda.Application.Services
                     Slug = e.Slug,
                     TelefoneWhatsApp = e.TelefoneWhatsApp,
                     EmailGestor = e.EmailGestor,
+                    FotoPerfilUrl = e.FotoPerfilUrl,
+                    Ativo = e.Ativo,
                     CriadoEm = e.CriadoEm
                 })
                 .ToListAsync();
@@ -82,6 +85,8 @@ namespace PapayAgenda.Application.Services
                 Slug = e.Slug,
                 TelefoneWhatsApp = e.TelefoneWhatsApp,
                 EmailGestor = e.EmailGestor,
+                FotoPerfilUrl = e.FotoPerfilUrl,
+                Ativo = e.Ativo,
                 CriadoEm = e.CriadoEm
             };
         }

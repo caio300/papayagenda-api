@@ -127,6 +127,9 @@ namespace PapayAgenda.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("FotoPerfilUrl")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -151,6 +154,33 @@ namespace PapayAgenda.Infrastructure.Migrations
                     b.ToTable("Estabelecimentos");
                 });
 
+            modelBuilder.Entity("PapayAgenda.Domain.Entities.FotoPortfolio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("EstabelecimentoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrdemExibicao")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UrlImagem")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstabelecimentoId");
+
+                    b.ToTable("FotosPortfolio");
+                });
+
             modelBuilder.Entity("PapayAgenda.Domain.Entities.Servico", b =>
                 {
                     b.Property<int>("Id")
@@ -160,6 +190,9 @@ namespace PapayAgenda.Infrastructure.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("Descricao")
+                        .HasColumnType("longtext");
+
                     b.Property<int>("DuracaoMinutos")
                         .HasColumnType("int");
 
@@ -168,6 +201,9 @@ namespace PapayAgenda.Infrastructure.Migrations
 
                     b.Property<int>("EstabelecimentoId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ImagemUrl")
+                        .HasColumnType("longtext");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -213,6 +249,17 @@ namespace PapayAgenda.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("PapayAgenda.Domain.Entities.BloqueioAgenda", b =>
+                {
+                    b.HasOne("PapayAgenda.Domain.Entities.Estabelecimento", "Estabelecimento")
+                        .WithMany()
+                        .HasForeignKey("EstabelecimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Estabelecimento");
+                });
+
+            modelBuilder.Entity("PapayAgenda.Domain.Entities.FotoPortfolio", b =>
                 {
                     b.HasOne("PapayAgenda.Domain.Entities.Estabelecimento", "Estabelecimento")
                         .WithMany()

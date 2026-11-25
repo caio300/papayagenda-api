@@ -13,6 +13,7 @@ namespace PapayAgenda.Infrastructure.Data
         public DbSet<Servico> Servicos { get; set; }
         public DbSet<Agendamento> Agendamentos { get; set; }
         public DbSet<BloqueioAgenda> BloqueiosAgenda { get; set; }
+        public DbSet<FotoPortfolio> FotosPortfolio { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -34,6 +35,18 @@ namespace PapayAgenda.Infrastructure.Data
                 entity.HasOne(b => b.Estabelecimento)
                     .WithMany()
                     .HasForeignKey(b => b.EstabelecimentoId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<FotoPortfolio>(entity =>
+            {
+                entity.Property(f => f.UrlImagem)
+                    .HasMaxLength(500)
+                    .IsRequired();
+
+                entity.HasOne(f => f.Estabelecimento)
+                    .WithMany()
+                    .HasForeignKey(f => f.EstabelecimentoId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }

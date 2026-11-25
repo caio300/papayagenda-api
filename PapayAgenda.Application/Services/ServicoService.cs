@@ -28,6 +28,7 @@ namespace PapayAgenda.Application.Services
             var servico = new Servico
             {
                 Nome = dto.Nome,
+                Descricao = dto.Descricao,
                 Preco = dto.Preco,
                 DuracaoMinutos = dto.DuracaoMinutos,
                 OrdemExibicao = dto.OrdemExibicao > 0 ? dto.OrdemExibicao : 1,
@@ -42,6 +43,8 @@ namespace PapayAgenda.Application.Services
             {
                 Id = servico.Id,
                 Nome = servico.Nome,
+                Descricao = servico.Descricao,
+                ImagemUrl = servico.ImagemUrl,
                 Preco = servico.Preco,
                 DuracaoMinutos = servico.DuracaoMinutos,
                 Ativo = servico.Ativo,
@@ -61,6 +64,8 @@ namespace PapayAgenda.Application.Services
                     Id = s.Id,
                     Nome = s.Nome,
                     Preco = s.Preco,
+                    ImagemUrl = s.ImagemUrl,
+                    Descricao = s.Descricao,
                     DuracaoMinutos = s.DuracaoMinutos,
                     Ativo = s.Ativo,
                     OrdemExibicao = s.OrdemExibicao,
@@ -80,6 +85,8 @@ namespace PapayAgenda.Application.Services
                 Id = s.Id,
                 Nome = s.Nome,
                 Preco = s.Preco,
+                ImagemUrl = s.ImagemUrl,
+                Descricao = s.Descricao,
                 DuracaoMinutos = s.DuracaoMinutos,
                 Ativo = s.Ativo,
                 OrdemExibicao = s.OrdemExibicao,

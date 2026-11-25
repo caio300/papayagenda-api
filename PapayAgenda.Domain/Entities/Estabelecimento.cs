@@ -8,6 +8,7 @@ namespace PapayAgenda.Domain.Entities
         public string TelefoneWhatsApp { get; set; } = string.Empty;
         public string EmailGestor { get; set; } = string.Empty;
         public string SenhaHash { get; set; } = string.Empty;
+        public string? FotoPerfilUrl { get; set; }
         public bool Ativo { get; set; } = true;
         public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PapayAgenda.Infrastructure.Data;
 using PapayAgenda.Application.Interfaces;
 using PapayAgenda.Application.Services;
+using PapayAgenda.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,6 +20,8 @@ builder.Services.AddScoped<IEstabelecimentoService, EstabelecimentoService>();
 builder.Services.AddScoped<IServicoService, ServicoService>();
 builder.Services.AddScoped<IAgendamentoService, AgendamentoService>();
 builder.Services.AddScoped<IBloqueioAgendaService, BloqueioAgendaService>();
+builder.Services.AddScoped<IArquivoStorageService, LocalArquivoStorageService>();
+builder.Services.AddScoped<IPortfolioService, PortfolioService>();
 
 var app = builder.Build();
 
@@ -31,5 +34,6 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
+app.UseStaticFiles();
 
 app.Run();

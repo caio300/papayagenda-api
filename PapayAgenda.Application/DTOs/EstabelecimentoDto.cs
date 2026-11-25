@@ -7,6 +7,7 @@ namespace PapayAgenda.Application.DTOs
         public string Slug { get; set; } = string.Empty;
         public string TelefoneWhatsApp { get; set; } = string.Empty;
         public string EmailGestor { get; set; } = string.Empty;
+        public string? FotoPerfilUrl { get; set; }
         public bool Ativo { get; set; }
         public DateTime CriadoEm { get; set; }
     }

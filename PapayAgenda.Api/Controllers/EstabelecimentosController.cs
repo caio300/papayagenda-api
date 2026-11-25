@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
+using PapayAgenda.Infrastructure.Data;
 
 namespace PapayAgenda.Api.Controllers
 {
@@ -46,6 +48,43 @@ namespace PapayAgenda.Api.Controllers
             }
 
             return Ok(estabelecimento);
+        }
+
+        [HttpPost("{id}/foto-perfil")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UploadFotoPerfil(
+            int id,
+            IFormFile arquivo,
+            [FromServices] AppDbContext context,
+            [FromServices] IArquivoStorageService storageService)
+        {
+            if (arquivo == null)
+            {
+                return BadRequest(new { mensagem = "Envie um arquivo de imagem no campo 'arquivo'." });
+            }
+
+            var estabelecimento = await context.Estabelecimentos.FirstOrDefaultAsync(e => e.Id == id);
+            if (estabelecimento == null)
+            {
+                return NotFound(new { mensagem = "Estabelecimento não encontrado." });
+            }
+
+            try
+            {
+                await storageService.RemoverImagemAsync(estabelecimento.FotoPerfilUrl);
+                await using var stream = arquivo.OpenReadStream();
+                estabelecimento.FotoPerfilUrl = await storageService.SalvarImagemAsync(
+                    stream,
+                    arquivo.FileName,
+                    $"perfil/estabelecimento-{estabelecimento.Id}");
+
+                await context.SaveChangesAsync();
+                return Ok(new { estabelecimento.Id, estabelecimento.FotoPerfilUrl });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { mensagem = ex.Message });
+            }
         }
     }
 }
