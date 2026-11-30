@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
 using PapayAgenda.Domain.Entities;
@@ -10,6 +11,8 @@ namespace PapayAgenda.Application.Services
     public class EstabelecimentoService : IEstabelecimentoService
     {
         private readonly AppDbContext _context;
+
+        private readonly PasswordHasher<Estabelecimento> _passwordHasher = new();
 
         public EstabelecimentoService(AppDbContext context)
         {
@@ -29,14 +32,31 @@ namespace PapayAgenda.Application.Services
                 throw new InvalidOperationException($"O slug '{slugTratado}' já está em uso por outro estabelecimento.");
             }
 
+            var emailNormalizado = dto.EmailGestor.Trim().ToLowerInvariant();
+
+            var emailExistente = await _context.Estabelecimentos
+                .AnyAsync(e => e.EmailGestor.ToLower() == emailNormalizado);
+
+            if (emailExistente)
+            {
+                throw new InvalidOperationException("Já existe um estabelecimento cadastrado com este e-mail.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.SenhaHash) || dto.SenhaHash.Length < 6)
+            {
+                throw new InvalidOperationException("A senha deve ter pelo menos 6 caracteres.");
+            }
+
             var estabelecimento = new Estabelecimento
             {
                 Nome = dto.Nome,
                 Slug = slugTratado,
                 TelefoneWhatsApp = dto.TelefoneWhatsApp,
-                EmailGestor = dto.EmailGestor,
+                EmailGestor = emailNormalizado,
                 CriadoEm = DateTime.UtcNow
             };
+
+            estabelecimento.SenhaHash = _passwordHasher.HashPassword(estabelecimento, dto.SenhaHash);
 
             _context.Estabelecimentos.Add(estabelecimento);
             await _context.SaveChangesAsync();
