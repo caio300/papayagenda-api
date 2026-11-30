@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PapayAgenda.Api.Extensions;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
 using PapayAgenda.Infrastructure.Data;
@@ -17,9 +19,28 @@ namespace PapayAgenda.Api.Controllers
             _servicoService = servicoService;
         }
 
+        [Authorize]
         [HttpPost]
         public async Task<IActionResult> Criar([FromBody] CriarServicoDto dto)
         {
+            var estabelecimentoIdToken = User.ObterEstabelecimentoId();
+            if (estabelecimentoIdToken == null)
+            {
+                return Unauthorized(new { mensagem = "Token inválido ou sem identificação de estabelecimento." });
+            }
+
+            // Garante que o serviço sempre seja criado para o estabelecimento autenticado
+            // (ajuste a propriedade conforme o nome no seu CriarServicoDto, ex.: EstabelecimentoId)
+            if (dto.EstabelecimentoId != 0 && dto.EstabelecimentoId != estabelecimentoIdToken.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    mensagem = "Você não tem permissão para criar serviços em outro estabelecimento."
+                });
+            }
+
+            dto.EstabelecimentoId = estabelecimentoIdToken.Value;
+
             try
             {
                 var resultado = await _servicoService.CriarAsync(dto);
@@ -50,9 +71,30 @@ namespace PapayAgenda.Api.Controllers
             return Ok(servico);
         }
 
+        [Authorize]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Remover(int id)
         {
+            var estabelecimentoIdToken = User.ObterEstabelecimentoId();
+            if (estabelecimentoIdToken == null)
+            {
+                return Unauthorized(new { mensagem = "Token inválido ou sem identificação de estabelecimento." });
+            }
+
+            var servico = await _servicoService.ObterPorIdAsync(id);
+            if (servico == null)
+            {
+                return NotFound(new { mensagem = "Serviço não encontrado." });
+            }
+
+            if (servico.EstabelecimentoId != estabelecimentoIdToken.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    mensagem = "Você não tem permissão para remover serviços de outro estabelecimento."
+                });
+            }
+
             try
             {
                 var removido = await _servicoService.RemoverAsync(id);
@@ -69,6 +111,7 @@ namespace PapayAgenda.Api.Controllers
             }
         }
 
+        [Authorize]
         [HttpPost("{id}/imagem")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> UploadImagem(
@@ -77,6 +120,12 @@ namespace PapayAgenda.Api.Controllers
             [FromServices] AppDbContext context,
             [FromServices] IArquivoStorageService storageService)
         {
+            var estabelecimentoIdToken = User.ObterEstabelecimentoId();
+            if (estabelecimentoIdToken == null)
+            {
+                return Unauthorized(new { mensagem = "Token inválido ou sem identificação de estabelecimento." });
+            }
+
             if (arquivo == null)
             {
                 return BadRequest(new { mensagem = "Envie um arquivo de imagem no campo 'arquivo'." });
@@ -86,6 +135,14 @@ namespace PapayAgenda.Api.Controllers
             if (servico == null)
             {
                 return NotFound(new { mensagem = "Serviço não encontrado." });
+            }
+
+            if (servico.EstabelecimentoId != estabelecimentoIdToken.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    mensagem = "Você não tem permissão para alterar a imagem de outro estabelecimento."
+                });
             }
 
             try

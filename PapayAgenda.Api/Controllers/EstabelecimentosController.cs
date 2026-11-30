@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PapayAgenda.Api.Extensions;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
 using PapayAgenda.Infrastructure.Data;
@@ -31,6 +33,9 @@ namespace PapayAgenda.Api.Controllers
             }
         }
 
+        
+
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> ObterTodos()
         {
@@ -50,6 +55,7 @@ namespace PapayAgenda.Api.Controllers
             return Ok(estabelecimento);
         }
 
+        [Authorize]
         [HttpPost("{id}/foto-perfil")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> UploadFotoPerfil(
@@ -58,6 +64,20 @@ namespace PapayAgenda.Api.Controllers
             [FromServices] AppDbContext context,
             [FromServices] IArquivoStorageService storageService)
         {
+            var estabelecimentoIdToken = User.ObterEstabelecimentoId();
+            if (estabelecimentoIdToken == null)
+            {
+                return Unauthorized(new { mensagem = "Token inválido ou sem identificação de estabelecimento." });
+            }
+
+            if (id != estabelecimentoIdToken.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    mensagem = "Você não tem permissão para alterar a foto de perfil de outro estabelecimento."
+                });
+            }
+
             if (arquivo == null)
             {
                 return BadRequest(new { mensagem = "Envie um arquivo de imagem no campo 'arquivo'." });

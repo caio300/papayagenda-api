@@ -26,13 +26,22 @@ namespace PapayAgenda.Api.Services
 
             var expiraEm = DateTime.UtcNow.AddHours(horasExpiracao);
 
+            var adminEmails = _configuration.GetSection("Admin:Emails").Get<string[]>() ?? Array.Empty<string>();
+            var slug = estabelecimento.Slug ?? string.Empty;
+            var emailGestor = estabelecimento.EmailGestor ?? string.Empty;
+
+            var isAdmin = !string.IsNullOrWhiteSpace(emailGestor) &&
+                        adminEmails.Any(email => string.Equals(email.Trim(), emailGestor.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            var role = isAdmin ? "Admin" : "Gestor";
+
             var claims = new List<Claim>
             {
                 new(JwtRegisteredClaimNames.Sub, estabelecimento.Id.ToString()),
                 new("estabelecimentoId", estabelecimento.Id.ToString()),
-                new("slug", estabelecimento.Slug),
-                new(JwtRegisteredClaimNames.Email, estabelecimento.EmailGestor),
-                new(ClaimTypes.Role, "Gestor")
+                new("slug", slug),
+                new(JwtRegisteredClaimNames.Email, emailGestor),
+                new(ClaimTypes.Role, role)
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(chave));
