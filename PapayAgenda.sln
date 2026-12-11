@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PapayAgenda.Application", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PapayAgenda.Infrastructure", "PapayAgenda.Infrastructure\PapayAgenda.Infrastructure.csproj", "{FB0F4CD8-5028-464A-B6D2-1624887403AD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PapayAgenda.Tests", "PapayAgenda.Tests\PapayAgenda.Tests.csproj", "{178C7D59-1147-47BC-8AE5-CA4915543419}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{FB0F4CD8-5028-464A-B6D2-1624887403AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FB0F4CD8-5028-464A-B6D2-1624887403AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FB0F4CD8-5028-464A-B6D2-1624887403AD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{178C7D59-1147-47BC-8AE5-CA4915543419}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{178C7D59-1147-47BC-8AE5-CA4915543419}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{178C7D59-1147-47BC-8AE5-CA4915543419}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{178C7D59-1147-47BC-8AE5-CA4915543419}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
