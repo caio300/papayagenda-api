@@ -7,5 +7,9 @@ namespace PapayAgenda.Application.Interfaces
         Task<EstabelecimentoDto> CriarAsync(CriarEstabelecimentoDto dto);
         Task<IEnumerable<EstabelecimentoDto>> ObterTodosAsync();
         Task<EstabelecimentoDto?> ObterPorSlugAsync(string slug);
+        Task<IEnumerable<HorarioFuncionamentoDto>> ObterHorariosFuncionamentoAsync(int estabelecimentoId);
+        Task<IEnumerable<HorarioFuncionamentoDto>> AtualizarHorariosFuncionamentoAsync(
+            int estabelecimentoId,
+            IEnumerable<AtualizarHorarioFuncionamentoDto> horarios);
     }
 }

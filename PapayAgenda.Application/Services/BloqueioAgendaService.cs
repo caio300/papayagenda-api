@@ -31,7 +31,6 @@ namespace PapayAgenda.Application.Services
                 throw new InvalidOperationException($"O estabelecimento com ID {dto.EstabelecimentoId} não foi encontrado.");
             }
 
-            // Opção A: impede criar bloqueio se já houver agendamento ativo no intervalo
             var existeAgendamentoAtivo = await _context.Agendamentos
                 .AsNoTracking()
                 .AnyAsync(a => a.EstabelecimentoId == dto.EstabelecimentoId

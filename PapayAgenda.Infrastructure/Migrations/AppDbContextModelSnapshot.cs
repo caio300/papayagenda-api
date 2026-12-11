@@ -181,6 +181,35 @@ namespace PapayAgenda.Infrastructure.Migrations
                     b.ToTable("FotosPortfolio");
                 });
 
+            modelBuilder.Entity("PapayAgenda.Domain.Entities.HorarioFuncionamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("DiaSemana")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EstabelecimentoId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("HoraFim")
+                        .HasColumnType("time(6)");
+
+                    b.Property<TimeOnly?>("HoraInicio")
+                        .HasColumnType("time(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstabelecimentoId", "DiaSemana")
+                        .IsUnique();
+
+                    b.ToTable("HorariosFuncionamento");
+                });
+
             modelBuilder.Entity("PapayAgenda.Domain.Entities.Servico", b =>
                 {
                     b.Property<int>("Id")
@@ -270,6 +299,17 @@ namespace PapayAgenda.Infrastructure.Migrations
                     b.Navigation("Estabelecimento");
                 });
 
+            modelBuilder.Entity("PapayAgenda.Domain.Entities.HorarioFuncionamento", b =>
+                {
+                    b.HasOne("PapayAgenda.Domain.Entities.Estabelecimento", "Estabelecimento")
+                        .WithMany("HorariosFuncionamento")
+                        .HasForeignKey("EstabelecimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Estabelecimento");
+                });
+
             modelBuilder.Entity("PapayAgenda.Domain.Entities.Servico", b =>
                 {
                     b.HasOne("PapayAgenda.Domain.Entities.Estabelecimento", "Estabelecimento")
@@ -284,6 +324,8 @@ namespace PapayAgenda.Infrastructure.Migrations
             modelBuilder.Entity("PapayAgenda.Domain.Entities.Estabelecimento", b =>
                 {
                     b.Navigation("Agendamentos");
+
+                    b.Navigation("HorariosFuncionamento");
 
                     b.Navigation("Servicos");
                 });

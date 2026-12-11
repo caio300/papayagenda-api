@@ -15,5 +15,6 @@ namespace PapayAgenda.Domain.Entities
         // Relacionamentos
         public ICollection<Servico> Servicos { get; set; } = new List<Servico>();
         public ICollection<Agendamento> Agendamentos { get; set; } = new List<Agendamento>();
+        public ICollection<HorarioFuncionamento> HorariosFuncionamento { get; set; } = new List<HorarioFuncionamento>();
     }
 }

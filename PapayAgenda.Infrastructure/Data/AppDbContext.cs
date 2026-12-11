@@ -14,6 +14,7 @@ namespace PapayAgenda.Infrastructure.Data
         public DbSet<Agendamento> Agendamentos { get; set; }
         public DbSet<BloqueioAgenda> BloqueiosAgenda { get; set; }
         public DbSet<FotoPortfolio> FotosPortfolio { get; set; }
+        public DbSet<HorarioFuncionamento> HorariosFuncionamento { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -47,6 +48,23 @@ namespace PapayAgenda.Infrastructure.Data
                 entity.HasOne(f => f.Estabelecimento)
                     .WithMany()
                     .HasForeignKey(f => f.EstabelecimentoId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<HorarioFuncionamento>(entity =>
+            {
+                entity.HasIndex(h => new { h.EstabelecimentoId, h.DiaSemana })
+                    .IsUnique();
+
+                entity.Property(h => h.HoraInicio)
+                    .HasColumnType("time(6)");
+
+                entity.Property(h => h.HoraFim)
+                    .HasColumnType("time(6)");
+
+                entity.HasOne(h => h.Estabelecimento)
+                    .WithMany(e => e.HorariosFuncionamento)
+                    .HasForeignKey(h => h.EstabelecimentoId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }

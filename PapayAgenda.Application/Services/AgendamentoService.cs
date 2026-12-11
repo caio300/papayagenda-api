@@ -39,11 +39,12 @@ namespace PapayAgenda.Application.Services
             decimal valorTotal = servicos.Where(s => !s.EBrindeOuIncluso).Sum(s => s.Preco);
             var dataHoraFim = dto.DataHoraInicio.AddMinutes(duracaoTotalMinutos);
 
+            await ValidarHorarioFuncionamentoAsync(dto.EstabelecimentoId, dto.DataHoraInicio, dataHoraFim);
+
             var existeConflito = await ExisteConflitoHorarioAsync(
                 dto.EstabelecimentoId,
                 dto.DataHoraInicio,
-                dataHoraFim
-                );
+                dataHoraFim);
 
             if (existeConflito)
             {
@@ -251,12 +252,13 @@ namespace PapayAgenda.Application.Services
             int duracaoTotalMinutos = agendamento.Servicos.Sum(s => s.DuracaoMinutos);
             var novaDataHoraFim = novaDataHoraInicio.AddMinutes(duracaoTotalMinutos);
 
+            await ValidarHorarioFuncionamentoAsync(agendamento.EstabelecimentoId, novaDataHoraInicio, novaDataHoraFim);
+
             var existeConflito = await ExisteConflitoHorarioAsync(
                 agendamento.EstabelecimentoId,
                 novaDataHoraInicio,
                 novaDataHoraFim,
-                agendamento.Id
-                );
+                agendamento.Id);
 
             if (existeConflito)
             {
@@ -325,6 +327,8 @@ namespace PapayAgenda.Application.Services
 
             var dataHoraFim = dto.DataHoraInicio.AddMinutes(duracaoTotalMinutos);
 
+            await ValidarHorarioFuncionamentoAsync(dto.EstabelecimentoId, dto.DataHoraInicio, dataHoraFim);
+
             var existeConflito = await ExisteConflitoHorarioAsync(
                 dto.EstabelecimentoId,
                 dto.DataHoraInicio,
@@ -364,13 +368,37 @@ namespace PapayAgenda.Application.Services
             return MapearParaDto(agendamento);
         }
 
+        private async Task ValidarHorarioFuncionamentoAsync(int estabelecimentoId, DateTime inicio, DateTime fim)
+        {
+            if (DateOnly.FromDateTime(inicio) != DateOnly.FromDateTime(fim))
+            {
+                throw new InvalidOperationException("O agendamento não pode ultrapassar o mesmo dia.");
+            }
+
+            var configDia = await _context.HorariosFuncionamento
+                .AsNoTracking()
+                .FirstOrDefaultAsync(h => h.EstabelecimentoId == estabelecimentoId && h.DiaSemana == inicio.DayOfWeek);
+
+            if (configDia == null || !configDia.Ativo || !configDia.HoraInicio.HasValue || !configDia.HoraFim.HasValue)
+            {
+                throw new InvalidOperationException("O estabelecimento não realiza atendimentos neste dia da semana.");
+            }
+
+            var horaInicio = TimeOnly.FromDateTime(inicio);
+            var horaFim = TimeOnly.FromDateTime(fim);
+
+            if (horaInicio < configDia.HoraInicio.Value || horaFim > configDia.HoraFim.Value)
+            {
+                throw new InvalidOperationException(
+                    $"O horário selecionado está fora do horário de atendimento deste dia ({configDia.HoraInicio.Value:HH\\:mm} às {configDia.HoraFim.Value:HH\\:mm}).");
+            }
+        }
+
         private Task<bool> ExisteConflitoHorarioAsync(
             int estabelecimentoId,
             DateTime inicio,
             DateTime fim,
             int? ignorarAgendamentoId = null)
-
-            
         {
             return _context.Agendamentos
                 .AsNoTracking()

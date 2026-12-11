@@ -106,5 +106,50 @@ namespace PapayAgenda.Api.Controllers
                 return BadRequest(new { mensagem = ex.Message });
             }
         }
+
+        [HttpGet("{estabelecimentoId:int}/horarios-funcionamento")]
+        public async Task<IActionResult> ObterHorariosFuncionamento(int estabelecimentoId)
+        {
+            try
+            {
+                var horarios = await _estabelecimentoService.ObterHorariosFuncionamentoAsync(estabelecimentoId);
+                return Ok(horarios);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return NotFound(new { mensagem = ex.Message });
+            }
+        }
+
+        [Authorize]
+        [HttpPut("{estabelecimentoId:int}/horarios-funcionamento")]
+        public async Task<IActionResult> AtualizarHorariosFuncionamento(
+            int estabelecimentoId,
+            [FromBody] List<AtualizarHorarioFuncionamentoDto> horarios)
+        {
+            var estabelecimentoIdToken = User.ObterEstabelecimentoId();
+            if (estabelecimentoIdToken == null)
+            {
+                return Unauthorized(new { mensagem = "Token inválido ou sem identificação de estabelecimento." });
+            }
+
+            if (estabelecimentoIdToken.Value != estabelecimentoId)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    mensagem = "Você não tem permissão para alterar os horários de outro estabelecimento."
+                });
+            }
+
+            try
+            {
+                var atualizados = await _estabelecimentoService.AtualizarHorariosFuncionamentoAsync(estabelecimentoId, horarios);
+                return Ok(atualizados);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { mensagem = ex.Message });
+            }
+        }
     }
 }
