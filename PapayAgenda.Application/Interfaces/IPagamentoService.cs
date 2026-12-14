@@ -4,6 +4,8 @@ namespace PapayAgenda.Application.Interfaces;
 
 public interface IPagamentoService
 {
+    Task<int> ExpirarCobrancasVencidasAsync(CancellationToken cancellationToken = default);
+
     Task<CobrancaPagamento> CriarCobrancaSinalAsync(
         int agendamentoId,
         CancellationToken cancellationToken = default);

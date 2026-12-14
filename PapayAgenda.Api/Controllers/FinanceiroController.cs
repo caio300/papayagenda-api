@@ -23,6 +23,11 @@ public sealed class FinanceiroController(IResumoFinanceiroService resumoFinancei
         [FromQuery] DateOnly? dataReferencia = null,
         CancellationToken cancellationToken = default)
     {
+        if (estabelecimentoId <= 0)
+        {
+            return BadRequest(new { mensagem = "Identificador de estabelecimento inválido." });
+        }
+
         var estabelecimentoIdSolicitante = User.ObterEstabelecimentoId();
         if (!estabelecimentoIdSolicitante.HasValue)
         {

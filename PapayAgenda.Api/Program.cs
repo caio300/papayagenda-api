@@ -14,12 +14,45 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var corsAllowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?.Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim())
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray()
+    ?? Array.Empty<string>();
+
+if (corsAllowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+{
+    corsAllowedOrigins =
+    [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "https://localhost:3000",
+        "https://localhost:5173"
+    ];
+}
+
 var forwardedHeaderProxies =
     builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>()
     ?? Array.Empty<string>();
 
 // String de conexão
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.AllowAnyHeader().AllowAnyMethod();
+
+        if (corsAllowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(corsAllowedOrigins);
+        }
+    });
+});
 
 // Registrar DbContext na API com MySQL
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -146,6 +179,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

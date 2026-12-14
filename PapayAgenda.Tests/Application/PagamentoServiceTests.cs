@@ -123,6 +123,28 @@ public class PagamentoServiceTests
         Assert.Equal(criada.IdentificadorExterno, consultada.IdentificadorExterno);
     }
 
+    [Fact]
+    public async Task ExpirarCobrancasVencidasUsaTimeProviderECancelaAgendamento()
+    {
+        using var context = TestDbContextFactory.Create();
+        var timeProvider = new RelogioFalso(DateTimeOffset.UtcNow);
+        var agendamento = await PrepararAgendamentoAsync(context);
+        var service = new PagamentoService(
+            context,
+            new MockPagamentoGateway(timeProvider),
+            timeProvider);
+        await service.CriarCobrancaSinalAsync(agendamento.Id);
+        timeProvider.Avancar(TimeSpan.FromMinutes(5));
+
+        var expiradas = await service.ExpirarCobrancasVencidasAsync();
+        var segundaExecucao = await service.ExpirarCobrancasVencidasAsync();
+
+        Assert.Equal(1, expiradas);
+        Assert.Equal(0, segundaExecucao);
+        Assert.Equal(StatusAgendamento.Cancelado, agendamento.Status);
+        Assert.Equal(StatusCobranca.Expirada, agendamento.StatusCobrancaPagamento);
+    }
+
     [Theory]
     [InlineData(StatusCobranca.Expirada)]
     [InlineData(StatusCobranca.Cancelada)]

@@ -28,6 +28,19 @@ public class ResumoFinanceiroIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(rota)).StatusCode);
 
         IntegrationTestData.DefinirToken(client, IntegrationTestData.GerarToken(factory, estabelecimento));
+        foreach (var estabelecimentoIdInvalido in new[] { 0, -1 })
+        {
+            using var respostaIdInvalido = await client.GetAsync(
+                $"/api/Estabelecimentos/{estabelecimentoIdInvalido}/financeiro");
+            Assert.Equal(HttpStatusCode.BadRequest, respostaIdInvalido.StatusCode);
+
+            using var documentoIdInvalido = JsonDocument.Parse(
+                await respostaIdInvalido.Content.ReadAsStringAsync());
+            Assert.Equal(
+                "Identificador de estabelecimento inválido.",
+                documentoIdInvalido.RootElement.GetProperty("mensagem").GetString());
+        }
+
         Assert.Equal(
             HttpStatusCode.NotFound,
             (await client.GetAsync("/api/Estabelecimentos/999999/financeiro")).StatusCode);
@@ -61,7 +74,7 @@ public class ResumoFinanceiroIntegrationTests
             servico.Id,
             new DateTime(2026, 1, 5, 9, 0, 0),
             StatusAgendamento.Confirmado,
-            "11111111111",
+            "+55 (11) 91111-1111",
             100m);
         await AdicionarAgendamentoAsync(
             factory,
@@ -69,7 +82,7 @@ public class ResumoFinanceiroIntegrationTests
             servico.Id,
             new DateTime(2026, 1, 6, 9, 0, 0),
             StatusAgendamento.Concluido,
-            "11111111111",
+            "55 11 91111 1111",
             50m);
         await AdicionarAgendamentoAsync(
             factory,

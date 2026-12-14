@@ -13,6 +13,31 @@ public sealed class PagamentoService(
 {
     public static readonly TimeSpan PrazoExpiracaoSinal = TimeSpan.FromMinutes(5);
 
+    public async Task<int> ExpirarCobrancasVencidasAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var agoraUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var expirados = await context.Agendamentos
+            .Where(a => a.Status == StatusAgendamento.Pendente
+                        && a.PagamentoExpiraEmUtc.HasValue
+                        && a.PagamentoExpiraEmUtc.Value <= agoraUtc)
+            .ToListAsync(cancellationToken);
+
+        if (expirados.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var agendamento in expirados)
+        {
+            agendamento.Status = StatusAgendamento.Cancelado;
+            agendamento.StatusCobrancaPagamento = StatusCobranca.Expirada;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        return expirados.Count;
+    }
+
     public async Task<CobrancaPagamento> CriarCobrancaSinalAsync(
         int agendamentoId,
         CancellationToken cancellationToken = default)

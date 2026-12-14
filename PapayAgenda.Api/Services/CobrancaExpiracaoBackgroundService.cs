@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using PapayAgenda.Domain.Enums;
-using PapayAgenda.Infrastructure.Data;
+using PapayAgenda.Application.Interfaces;
 
 namespace PapayAgenda.Api.Services;
 
@@ -13,32 +12,49 @@ public sealed class CobrancaExpiracaoBackgroundService(
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), timeProvider);
 
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        try
         {
-            using var scope = scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var agoraUtc = timeProvider.GetUtcNow().UtcDateTime;
-            var expirados = await context.Agendamentos
-                .Where(a => a.Status == StatusAgendamento.Pendente
-                            && a.PagamentoExpiraEmUtc.HasValue
-                            && a.PagamentoExpiraEmUtc.Value <= agoraUtc)
-                .ToListAsync(stoppingToken);
-
-            if (expirados.Count == 0)
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                continue;
+                try
+                {
+                    await ProcessarTickAsync(stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (DbUpdateConcurrencyException exception)
+                {
+                    logger.LogWarning(
+                        exception,
+                        "Conflito de concorrência ao expirar cobranças. O próximo ciclo tentará novamente.");
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(
+                        exception,
+                        "Erro ao expirar cobranças pendentes. O serviço tentará novamente no próximo ciclo.");
+                }
             }
-
-            foreach (var agendamento in expirados)
-            {
-                agendamento.Status = StatusAgendamento.Cancelado;
-                agendamento.StatusCobrancaPagamento = StatusCobranca.Expirada;
-            }
-
-            await context.SaveChangesAsync(stoppingToken);
-            logger.LogInformation(
-                "Expiradas {Quantidade} cobranças de sinal e liberados os respectivos horários.",
-                expirados.Count);
         }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task ProcessarTickAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var pagamentoService = scope.ServiceProvider.GetRequiredService<IPagamentoService>();
+        var quantidadeExpirada = await pagamentoService.ExpirarCobrancasVencidasAsync(cancellationToken);
+        if (quantidadeExpirada == 0)
+        {
+            return;
+        }
+
+        logger.LogInformation(
+            "Expiradas {Quantidade} cobranças de sinal e liberados os respectivos horários.",
+            quantidadeExpirada);
     }
 }

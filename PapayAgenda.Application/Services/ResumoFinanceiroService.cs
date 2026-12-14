@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
@@ -41,6 +42,8 @@ public sealed class ResumoFinanceiroService(
         var inicioDateTime = inicio.ToDateTime(TimeOnly.MinValue);
         var fimDateTime = fimExclusivo.ToDateTime(TimeOnly.MinValue);
         var agoraUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var regraElegibilidadeReceita = CriarRegraElegibilidadeReceita(agoraUtc);
+        var agendamentoElegivelComoReceita = regraElegibilidadeReceita.Compile();
 
         var agendamentos = await context.Agendamentos
             .AsNoTracking()
@@ -52,15 +55,13 @@ public sealed class ResumoFinanceiroService(
             .ThenByDescending(a => a.Id)
             .ToListAsync(cancellationToken);
 
-        var realizados = agendamentos
-            .Where(a => ContaComoReceita(a, agoraUtc))
-            .ToList();
+        var realizados = agendamentos.Where(agendamentoElegivelComoReceita).ToList();
         var receitaPeriodo = realizados.Sum(a => a.ValorTotal);
         var receitaAnterior = await ObterReceitaAsync(
             estabelecimentoId,
             inicioAnterior,
             fimAnterior,
-            agoraUtc,
+            regraElegibilidadeReceita,
             cancellationToken);
         var inicioMes = new DateOnly(referencia.Year, referencia.Month, 1);
         var fimMes = inicioMes.AddMonths(1);
@@ -68,7 +69,7 @@ public sealed class ResumoFinanceiroService(
             estabelecimentoId,
             inicioMes,
             fimMes,
-            agoraUtc,
+            regraElegibilidadeReceita,
             cancellationToken);
 
         var metaMensal = estabelecimento.MetaMensal;
@@ -125,7 +126,7 @@ public sealed class ResumoFinanceiroService(
         int estabelecimentoId,
         DateOnly inicio,
         DateOnly fimExclusivo,
-        DateTime agoraUtc,
+        Expression<Func<Agendamento, bool>> regraElegibilidadeReceita,
         CancellationToken cancellationToken)
     {
         var inicioDateTime = inicio.ToDateTime(TimeOnly.MinValue);
@@ -135,33 +136,35 @@ public sealed class ResumoFinanceiroService(
             .AsNoTracking()
             .Where(a => a.EstabelecimentoId == estabelecimentoId
                         && a.DataHoraInicio >= inicioDateTime
-                        && a.DataHoraInicio < fimDateTime
-                        && (a.Status == StatusAgendamento.Confirmado ||
-                            a.Status == StatusAgendamento.Concluido)
-                        && a.StatusCobrancaPagamento != StatusCobranca.Expirada
-                        && a.StatusCobrancaPagamento != StatusCobranca.Cancelada
-                        && a.StatusCobrancaPagamento != StatusCobranca.Recusada
-                        && !(a.StatusCobrancaPagamento == StatusCobranca.Pendente &&
-                             a.PagamentoExpiraEmUtc <= agoraUtc))
+                        && a.DataHoraInicio < fimDateTime)
+            .Where(regraElegibilidadeReceita)
             .Select(a => (decimal?)a.ValorTotal)
             .SumAsync(cancellationToken);
 
         return receita ?? 0m;
     }
 
-    private static bool ContaComoReceita(Agendamento agendamento, DateTime agoraUtc) =>
-        (agendamento.Status is StatusAgendamento.Confirmado or StatusAgendamento.Concluido) &&
-        agendamento.StatusCobrancaPagamento is not (
-            StatusCobranca.Expirada or StatusCobranca.Cancelada or StatusCobranca.Recusada) &&
-        !(agendamento.StatusCobrancaPagamento == StatusCobranca.Pendente &&
-          agendamento.PagamentoExpiraEmUtc <= agoraUtc);
+    private static Expression<Func<Agendamento, bool>> CriarRegraElegibilidadeReceita(
+        DateTime agoraUtc) =>
+        agendamento =>
+            (agendamento.Status == StatusAgendamento.Confirmado ||
+             agendamento.Status == StatusAgendamento.Concluido) &&
+            agendamento.StatusCobrancaPagamento != StatusCobranca.Expirada &&
+            agendamento.StatusCobrancaPagamento != StatusCobranca.Cancelada &&
+            agendamento.StatusCobrancaPagamento != StatusCobranca.Recusada &&
+            !(agendamento.StatusCobrancaPagamento == StatusCobranca.Pendente &&
+              agendamento.PagamentoExpiraEmUtc.HasValue &&
+              agendamento.PagamentoExpiraEmUtc.Value <= agoraUtc);
 
     private static string ChaveCliente(Agendamento agendamento)
     {
-        var chave = string.IsNullOrWhiteSpace(agendamento.ClienteTelefone)
-            ? agendamento.ClienteNome
-            : agendamento.ClienteTelefone;
-        return chave.Trim();
+        var telefone = string.IsNullOrWhiteSpace(agendamento.ClienteTelefone)
+            ? string.Empty
+            : new string(agendamento.ClienteTelefone.Where(char.IsDigit).ToArray());
+
+        return telefone.Length > 0
+            ? telefone
+            : agendamento.ClienteNome.Trim();
     }
 
     private static decimal CalcularVariacao(decimal atual, decimal anterior) =>
