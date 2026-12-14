@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Services;
 using PapayAgenda.Domain.Entities;
@@ -33,6 +34,7 @@ public class PagamentoServiceTests
 
         Assert.Equal(72m, cobranca.Valor);
         Assert.Equal(StatusCobranca.Pendente, cobranca.Status);
+        Assert.Equal(agora.AddMinutes(5), cobranca.ExpiraEm);
         Assert.Equal(TimeSpan.FromMinutes(5), cobranca.ExpiraEm - cobranca.CriadaEm);
         Assert.Equal(cobranca.IdentificadorExterno, agendamento.CobrancaExternaId);
         Assert.Equal(cobranca.ExpiraEm.UtcDateTime, agendamento.PagamentoExpiraEmUtc);
@@ -100,9 +102,87 @@ public class PagamentoServiceTests
     }
 
     [Fact]
-    public async Task WebhookDuplicadoNaoReaplicaTransicaoDePagamento()
+    public async Task ConsultarCobrancaAposCincoMinutosMantemExpiracaoECancelamento()
     {
         using var context = TestDbContextFactory.Create();
+        var timeProvider = new RelogioFalso(DateTimeOffset.UtcNow);
+        var agendamento = await PrepararAgendamentoAsync(context);
+        var service = new PagamentoService(
+            context,
+            new MockPagamentoGateway(timeProvider),
+            timeProvider);
+        var criada = await service.CriarCobrancaSinalAsync(agendamento.Id);
+        timeProvider.Avancar(TimeSpan.FromMinutes(5));
+
+        var consultada = await service.ConsultarCobrancaAsync(agendamento.Id);
+
+        Assert.NotNull(consultada);
+        Assert.Equal(StatusCobranca.Expirada, consultada.Status);
+        Assert.Equal(StatusCobranca.Expirada, agendamento.StatusCobrancaPagamento);
+        Assert.Equal(StatusAgendamento.Cancelado, agendamento.Status);
+        Assert.Equal(criada.IdentificadorExterno, consultada.IdentificadorExterno);
+    }
+
+    [Theory]
+    [InlineData(StatusCobranca.Expirada)]
+    [InlineData(StatusCobranca.Cancelada)]
+    public async Task ConsultarCobrancaNaoRegrideQuandoCobrancaJaEstaFinalizada(
+        StatusCobranca statusFinal)
+    {
+        using var context = TestDbContextFactory.Create();
+        var timeProvider = new RelogioFalso(DateTimeOffset.UtcNow);
+        var agendamento = await PrepararAgendamentoAsync(context);
+        var gateway = new MockPagamentoGateway(timeProvider);
+        var service = new PagamentoService(context, gateway, timeProvider);
+        var criada = await service.CriarCobrancaSinalAsync(agendamento.Id);
+        agendamento.Status = StatusAgendamento.Cancelado;
+        agendamento.StatusCobrancaPagamento = statusFinal;
+        await context.SaveChangesAsync();
+
+        var consultada = await service.ConsultarCobrancaAsync(agendamento.Id);
+
+        Assert.NotNull(consultada);
+        Assert.Equal(statusFinal, consultada.Status);
+        Assert.Equal(statusFinal, agendamento.StatusCobrancaPagamento);
+        Assert.Equal(StatusAgendamento.Cancelado, agendamento.Status);
+        Assert.Equal(criada.IdentificadorExterno, consultada.IdentificadorExterno);
+    }
+
+    [Fact]
+    public async Task WebhookAprovadoNaoAlteraCobrancaExpiradaNemReabreAgendamentoCancelado()
+    {
+        using var context = TestDbContextFactory.Create();
+        var timeProvider = new RelogioFalso(DateTimeOffset.UtcNow);
+        var agendamento = await PrepararAgendamentoAsync(context);
+        var service = new PagamentoService(
+            context,
+            new MockPagamentoGateway(timeProvider),
+            timeProvider);
+        var cobranca = await service.CriarCobrancaSinalAsync(agendamento.Id);
+        agendamento.Status = StatusAgendamento.Cancelado;
+        agendamento.StatusCobrancaPagamento = StatusCobranca.Expirada;
+        await context.SaveChangesAsync();
+
+        var resultado = await service.ProcessarWebhookAsync(
+            cobranca.IdentificadorExterno,
+            StatusCobranca.Aprovada,
+            "evento-aprovado-apos-expiracao");
+
+        Assert.True(resultado.EventoIgnorado);
+        Assert.Equal(StatusCobranca.Expirada, resultado.StatusAtual);
+        Assert.Equal(StatusCobranca.Expirada, agendamento.StatusCobrancaPagamento);
+        Assert.Equal(StatusAgendamento.Cancelado, agendamento.Status);
+    }
+
+    [Fact]
+    public async Task WebhookDuplicadoNaoReaplicaTransicaoDePagamento()
+    {
+        var interceptor = new ContadorSaveChangesInterceptor();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(interceptor)
+            .Options;
+        using var context = new AppDbContext(options);
         var timeProvider = new RelogioFalso(DateTimeOffset.UtcNow);
         var agendamento = await PrepararAgendamentoAsync(context);
         var service = new PagamentoService(
@@ -115,6 +195,7 @@ public class PagamentoServiceTests
             cobranca.IdentificadorExterno,
             StatusCobranca.Aprovada,
             "evento-unico-1");
+        var salvamentosAntesDoDuplicado = interceptor.Quantidade;
         var duplicado = await service.ProcessarWebhookAsync(
             cobranca.IdentificadorExterno,
             StatusCobranca.Recusada,
@@ -123,6 +204,7 @@ public class PagamentoServiceTests
         Assert.True(duplicado.EventoDuplicado);
         Assert.Equal(StatusCobranca.Aprovada, duplicado.StatusAtual);
         Assert.Equal(StatusAgendamento.Confirmado, agendamento.Status);
+        Assert.Equal(salvamentosAntesDoDuplicado, interceptor.Quantidade);
     }
 
     [Fact]
@@ -186,5 +268,19 @@ public class PagamentoServiceTests
         public override DateTimeOffset GetUtcNow() => _agora;
 
         public void Avancar(TimeSpan duracao) => _agora = _agora.Add(duracao);
+    }
+
+    private sealed class ContadorSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        public int Quantidade { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Quantidade++;
+            return ValueTask.FromResult(result);
+        }
     }
 }

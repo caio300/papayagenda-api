@@ -39,6 +39,8 @@ public sealed class PagamentoService(
             throw new InvalidOperationException("O valor do sinal deve ser maior que zero para criar uma cobrança.");
         }
 
+        var criadaEm = timeProvider.GetUtcNow();
+        var expiraEm = criadaEm.Add(PrazoExpiracaoSinal);
         var cobranca = await gateway.CriarCobrancaSinalAsync(
             new DadosCobrancaSinal(
                 agendamento.Id,
@@ -51,7 +53,7 @@ public sealed class PagamentoService(
 
         agendamento.CobrancaExternaId = cobranca.IdentificadorExterno;
         agendamento.StatusCobrancaPagamento = cobranca.Status;
-        agendamento.PagamentoExpiraEmUtc = cobranca.ExpiraEm.UtcDateTime;
+        agendamento.PagamentoExpiraEmUtc = expiraEm.UtcDateTime;
         await context.SaveChangesAsync(cancellationToken);
 
         return cobranca;
@@ -75,7 +77,11 @@ public sealed class PagamentoService(
             cancellationToken);
         if (cobranca is not null)
         {
-            await AplicarStatusAsync(agendamento, cobranca.Status, cancellationToken);
+            var statusEfetivo = await AplicarStatusAsync(
+                agendamento,
+                cobranca.Status,
+                cancellationToken);
+            return cobranca with { Status = statusEfetivo };
         }
 
         return cobranca;
@@ -100,40 +106,71 @@ public sealed class PagamentoService(
             identificadorEvento,
             cancellationToken);
 
-        if (!resultado.EventoDuplicado)
+        if (resultado.EventoDuplicado)
         {
-            await AplicarStatusAsync(agendamento, resultado.StatusAtual, cancellationToken);
+            return resultado with
+            {
+                StatusAtual = agendamento.StatusCobrancaPagamento ?? resultado.StatusAtual
+            };
         }
 
-        return resultado;
+        var statusEfetivo = await AplicarStatusAsync(
+            agendamento,
+            resultado.StatusAtual,
+            cancellationToken);
+
+        return statusEfetivo == resultado.StatusAtual
+            ? resultado
+            : resultado with { StatusAtual = statusEfetivo, EventoIgnorado = true };
     }
 
-    private async Task AplicarStatusAsync(
+    private async Task<StatusCobranca> AplicarStatusAsync(
         Agendamento agendamento,
         StatusCobranca status,
         CancellationToken cancellationToken)
     {
-        agendamento.StatusCobrancaPagamento = status;
+        var statusAgendamentoOriginal = agendamento.Status;
+        var statusCobrancaOriginal = agendamento.StatusCobrancaPagamento;
+        var agoraUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var expirouPeloTempo = agendamento.PagamentoExpiraEmUtc.HasValue &&
+            agendamento.PagamentoExpiraEmUtc.Value <= agoraUtc;
 
-        if (agendamento.Status == StatusAgendamento.Pendente)
+        var statusEfetivo = statusCobrancaOriginal switch
         {
-            if (status == StatusCobranca.Aprovada)
-            {
-                agendamento.Status = StatusAgendamento.Confirmado;
-            }
-            else if (status is StatusCobranca.Expirada or StatusCobranca.Cancelada or StatusCobranca.Recusada)
+            StatusCobranca.Expirada => StatusCobranca.Expirada,
+            StatusCobranca.Cancelada => StatusCobranca.Cancelada,
+            StatusCobranca.Recusada => StatusCobranca.Recusada,
+            StatusCobranca.Aprovada => StatusCobranca.Aprovada,
+            _ when expirouPeloTempo => StatusCobranca.Expirada,
+            _ when agendamento.Status == StatusAgendamento.Cancelado &&
+                   status == StatusCobranca.Aprovada =>
+                statusCobrancaOriginal ?? StatusCobranca.Pendente,
+            _ => status
+        };
+
+        agendamento.StatusCobrancaPagamento = statusEfetivo;
+
+        if (statusEfetivo is StatusCobranca.Expirada or StatusCobranca.Cancelada or StatusCobranca.Recusada)
+        {
+            if (agendamento.Status is StatusAgendamento.Pendente or StatusAgendamento.Confirmado)
             {
                 agendamento.Status = StatusAgendamento.Cancelado;
             }
         }
-
-        if (agendamento.Status == StatusAgendamento.Pendente &&
-            agendamento.PagamentoExpiraEmUtc <= timeProvider.GetUtcNow().UtcDateTime)
+        else if (agendamento.Status == StatusAgendamento.Pendente)
         {
-            agendamento.StatusCobrancaPagamento = StatusCobranca.Expirada;
-            agendamento.Status = StatusAgendamento.Cancelado;
+            if (statusEfetivo == StatusCobranca.Aprovada)
+            {
+                agendamento.Status = StatusAgendamento.Confirmado;
+            }
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        if (statusAgendamentoOriginal != agendamento.Status ||
+            statusCobrancaOriginal != agendamento.StatusCobrancaPagamento)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        return statusEfetivo;
     }
 }
