@@ -7,5 +7,7 @@ namespace PapayAgenda.Application.DTOs
         public string TelefoneWhatsApp { get; set; } = string.Empty;
         public string EmailGestor { get; set; } = string.Empty;
         public string SenhaHash { get; set; } = string.Empty;
+        public decimal? PercentualSinal { get; set; }
+        public decimal? MetaMensal { get; set; }
     }
 }

@@ -12,6 +12,9 @@ namespace PapayAgenda.Domain.Entities
         public decimal ValorTotal { get; set; }
         public decimal ValorSinal { get; set; }
         public StatusAgendamento Status { get; set; } = StatusAgendamento.Pendente;
+        public string? CobrancaExternaId { get; set; }
+        public StatusCobranca? StatusCobrancaPagamento { get; set; }
+        public DateTime? PagamentoExpiraEmUtc { get; set; }
 
         // Controle de Notificação e Robô de 24h
         public bool Lembrete24hEnviado { get; set; } = false;

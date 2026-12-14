@@ -176,6 +176,9 @@ namespace PapayAgenda.Application.Services
                 ValorTotal = a.ValorTotal,
                 ValorSinal = a.ValorSinal,
                 Status = a.Status,
+                CobrancaExternaId = a.CobrancaExternaId,
+                StatusCobrancaPagamento = a.StatusCobrancaPagamento,
+                PagamentoExpiraEmUtc = a.PagamentoExpiraEmUtc,
                 Lembrete24hEnviado = a.Lembrete24hEnviado,
                 EstabelecimentoId = a.EstabelecimentoId,
                 Servicos = a.Servicos.Select(s => new ServicoDto
@@ -400,7 +403,39 @@ namespace PapayAgenda.Application.Services
             DateTime fim,
             int? ignorarAgendamentoId = null)
         {
-            return _context.Agendamentos
+            return ExisteConflitoConsiderandoExpiracoesAsync(
+                estabelecimentoId,
+                inicio,
+                fim,
+                ignorarAgendamentoId);
+        }
+
+        private async Task<bool> ExisteConflitoConsiderandoExpiracoesAsync(
+            int estabelecimentoId,
+            DateTime inicio,
+            DateTime fim,
+            int? ignorarAgendamentoId)
+        {
+            var agoraUtc = DateTime.UtcNow;
+            var expirados = await _context.Agendamentos
+                .Where(a => a.EstabelecimentoId == estabelecimentoId
+                            && a.Status == StatusAgendamento.Pendente
+                            && a.PagamentoExpiraEmUtc.HasValue
+                            && a.PagamentoExpiraEmUtc.Value <= agoraUtc)
+                .ToListAsync();
+
+            foreach (var expirado in expirados)
+            {
+                expirado.Status = StatusAgendamento.Cancelado;
+                expirado.StatusCobrancaPagamento = StatusCobranca.Expirada;
+            }
+
+            if (expirados.Count > 0)
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            return await _context.Agendamentos
                 .AsNoTracking()
                 .AnyAsync(a => a.EstabelecimentoId == estabelecimentoId
                             && (!ignorarAgendamentoId.HasValue || a.Id != ignorarAgendamentoId.Value)

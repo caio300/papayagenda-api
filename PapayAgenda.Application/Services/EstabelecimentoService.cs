@@ -47,6 +47,16 @@ namespace PapayAgenda.Application.Services
                 throw new InvalidOperationException("A senha deve ter pelo menos 6 caracteres.");
             }
 
+            if (dto.PercentualSinal is < 0 or > 100)
+            {
+                throw new InvalidOperationException("O percentual do sinal deve estar entre 0 e 100.");
+            }
+
+            if (dto.MetaMensal < 0)
+            {
+                throw new InvalidOperationException("A meta mensal não pode ser negativa.");
+            }
+
             var estabelecimento = new Estabelecimento
             {
                 Nome = dto.Nome,
@@ -54,6 +64,8 @@ namespace PapayAgenda.Application.Services
                 TelefoneWhatsApp = dto.TelefoneWhatsApp,
                 EmailGestor = emailNormalizado,
                 CriadoEm = DateTime.UtcNow,
+                PercentualSinal = dto.PercentualSinal ?? CalculoSinal.PercentualPadrao,
+                MetaMensal = dto.MetaMensal,
                 HorariosFuncionamento = Enum.GetValues<DayOfWeek>()
                     .Select(dia => dia switch
                     {
@@ -96,7 +108,9 @@ namespace PapayAgenda.Application.Services
                 EmailGestor = estabelecimento.EmailGestor,
                 FotoPerfilUrl = estabelecimento.FotoPerfilUrl,
                 Ativo = estabelecimento.Ativo,
-                CriadoEm = estabelecimento.CriadoEm
+                CriadoEm = estabelecimento.CriadoEm,
+                PercentualSinal = estabelecimento.PercentualSinal,
+                MetaMensal = estabelecimento.MetaMensal
             };
         }
 
@@ -112,7 +126,9 @@ namespace PapayAgenda.Application.Services
                     EmailGestor = e.EmailGestor,
                     FotoPerfilUrl = e.FotoPerfilUrl,
                     Ativo = e.Ativo,
-                    CriadoEm = e.CriadoEm
+                    CriadoEm = e.CriadoEm,
+                    PercentualSinal = e.PercentualSinal,
+                    MetaMensal = e.MetaMensal
                 })
                 .ToListAsync();
         }
@@ -133,7 +149,9 @@ namespace PapayAgenda.Application.Services
                 EmailGestor = e.EmailGestor,
                 FotoPerfilUrl = e.FotoPerfilUrl,
                 Ativo = e.Ativo,
-                CriadoEm = e.CriadoEm
+                CriadoEm = e.CriadoEm,
+                PercentualSinal = e.PercentualSinal,
+                MetaMensal = e.MetaMensal
             };
         }
 

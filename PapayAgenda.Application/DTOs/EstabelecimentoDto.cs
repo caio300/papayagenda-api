@@ -10,5 +10,7 @@ namespace PapayAgenda.Application.DTOs
         public string? FotoPerfilUrl { get; set; }
         public bool Ativo { get; set; }
         public DateTime CriadoEm { get; set; }
+        public decimal PercentualSinal { get; set; }
+        public decimal? MetaMensal { get; set; }
     }
 }

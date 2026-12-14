@@ -25,6 +25,14 @@ namespace PapayAgenda.Infrastructure.Data
                 .HasIndex(e => e.Slug)
                 .IsUnique();
 
+            modelBuilder.Entity<Estabelecimento>()
+                .Property(e => e.PercentualSinal)
+                .HasPrecision(5, 2);
+
+            modelBuilder.Entity<Estabelecimento>()
+                .Property(e => e.MetaMensal)
+                .HasPrecision(14, 2);
+
             // Relacionamento N para N entre Agendamento e Servico (Um agendamento pode ter múltiplos serviços)
             modelBuilder.Entity<Agendamento>()
                 .HasMany(a => a.Servicos)

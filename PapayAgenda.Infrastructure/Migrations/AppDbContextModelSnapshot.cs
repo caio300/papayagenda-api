@@ -60,13 +60,22 @@ namespace PapayAgenda.Infrastructure.Migrations
                     b.Property<int>("EstabelecimentoId")
                         .HasColumnType("int");
 
+                    b.Property<string>("CobrancaExternaId")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("GoogleEventId")
                         .HasColumnType("longtext");
 
                     b.Property<bool>("Lembrete24hEnviado")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("PagamentoExpiraEmUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StatusCobrancaPagamento")
                         .HasColumnType("int");
 
                     b.Property<decimal>("ValorSinal")
@@ -122,6 +131,14 @@ namespace PapayAgenda.Infrastructure.Migrations
 
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("PercentualSinal")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("MetaMensal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
 
                     b.Property<string>("EmailGestor")
                         .IsRequired()

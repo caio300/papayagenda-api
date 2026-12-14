@@ -113,6 +113,23 @@ public class EstabelecimentoServiceTests
     }
 
     [Fact]
+    public async Task CriarAsyncPermiteConfigurarPercentualSinal()
+    {
+        using var context = TestDbContextFactory.Create();
+        var dto = NovoEstabelecimento();
+        dto.PercentualSinal = 60m;
+        dto.MetaMensal = 1200m;
+
+        var resultado = await new EstabelecimentoService(context).CriarAsync(dto);
+
+        Assert.Equal(60m, resultado.PercentualSinal);
+        Assert.Equal(1200m, resultado.MetaMensal);
+        var estabelecimento = await context.Estabelecimentos.SingleAsync();
+        Assert.Equal(60m, estabelecimento.PercentualSinal);
+        Assert.Equal(1200m, estabelecimento.MetaMensal);
+    }
+
+    [Fact]
     public async Task ObterPorSlugAsyncEObterTodosAsyncRetornamEstabelecimentosCadastrados()
     {
         using var context = TestDbContextFactory.Create();

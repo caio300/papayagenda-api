@@ -6,9 +6,17 @@ using PapayAgenda.Application.Services;
 using PapayAgenda.Api.Services;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using System.Net;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var forwardedHeaderProxies =
+    builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>()
+    ?? Array.Empty<string>();
 
 // String de conexão
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -19,6 +27,47 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+    foreach (var proxy in forwardedHeaderProxies)
+    {
+        if (!IPAddress.TryParse(proxy, out var address))
+        {
+            throw new InvalidOperationException(
+                $"Endereço de proxy encaminhado inválido em ForwardedHeaders:KnownProxies: {proxy}");
+        }
+
+        if (!options.KnownProxies.Contains(address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("LoginPolicy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                AutoReplenishment = true
+            }));
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { mensagem = "Muitas tentativas de login. Tente novamente em instantes." },
+            cancellationToken);
+    };
+});
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "PapayAgenda API", Version = "v1" });
@@ -54,6 +103,11 @@ builder.Services.AddScoped<IAgendamentoService, AgendamentoService>();
 builder.Services.AddScoped<IBloqueioAgendaService, BloqueioAgendaService>();
 builder.Services.AddScoped<IArquivoStorageService, LocalArquivoStorageService>();
 builder.Services.AddScoped<IPortfolioService, PortfolioService>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddSingleton<IPagamentoGateway, MockPagamentoGateway>();
+builder.Services.AddScoped<IPagamentoService, PagamentoService>();
+builder.Services.AddScoped<IResumoFinanceiroService, ResumoFinanceiroService>();
+builder.Services.AddHostedService<CobrancaExpiracaoBackgroundService>();
 
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
 
@@ -80,6 +134,8 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -89,6 +145,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

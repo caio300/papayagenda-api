@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -17,9 +19,11 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     private readonly string _webRootPath = Path.Combine(
         Path.GetTempPath(),
         $"PapayAgenda.Tests-{Guid.NewGuid():N}");
+    private readonly bool _trustForwardedHeaders;
 
-    public CustomWebApplicationFactory()
+    public CustomWebApplicationFactory(bool trustForwardedHeaders = false)
     {
+        _trustForwardedHeaders = trustForwardedHeaders;
         Directory.CreateDirectory(_webRootPath);
 
         lock (JwtEnvironmentLock)
@@ -66,6 +70,15 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
+
+            if (_trustForwardedHeaders)
+            {
+                services.PostConfigure<ForwardedHeadersOptions>(options =>
+                {
+                    options.KnownNetworks.Clear();
+                    options.KnownProxies.Clear();
+                });
+            }
         });
     }
 

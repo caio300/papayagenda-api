@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PapayAgenda.Application.DTOs;
 using PapayAgenda.Application.Interfaces;
@@ -23,6 +24,7 @@ namespace PapayAgenda.Api.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("LoginPolicy")]
         public async Task<IActionResult> Login([FromBody] LoginEstabelecimentoDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.EmailGestor) || string.IsNullOrWhiteSpace(dto.Senha))

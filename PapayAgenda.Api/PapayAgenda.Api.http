@@ -4,3 +4,16 @@ GET {{PapayAgenda.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@estabelecimentoId = 1
+@token = informe-seu-token-jwt
+
+### Resumo financeiro mensal
+GET {{PapayAgenda.Api_HostAddress}}/api/Estabelecimentos/{{estabelecimentoId}}/financeiro?granularidade=mes&dataReferencia=2026-12-01
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Granularidade inválida (400)
+GET {{PapayAgenda.Api_HostAddress}}/api/Estabelecimentos/{{estabelecimentoId}}/financeiro?granularidade=trimestre
+Authorization: Bearer {{token}}
+Accept: application/json
